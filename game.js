@@ -13,7 +13,13 @@ const COLORS = [
   '#e57373', // Z - red
   '#90caf9', // J - pale blue
   '#ffb74d', // L - orange
+  '#424242', // Bomba - cuerpo oscuro
 ];
+
+// Power-up bomba: pieza 1x1 que al fijarse destruye el área 3x3 a su alrededor
+const BOMB = 8;
+const BOMB_CHANCE = 1 / 15;
+const BOMB_SCORE = 10; // puntos por bloque destruido (× nivel)
 
 const PIECES = [
   null,
@@ -24,6 +30,7 @@ const PIECES = [
   [[5,5,0],[0,5,5],[0,0,0]],                  // Z
   [[6,0,0],[6,6,6],[0,0,0]],                  // J
   [[0,0,7],[7,7,7],[0,0,0]],                  // L
+  [[BOMB]],                                    // Bomba
 ];
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
@@ -47,7 +54,7 @@ function createBoard() {
 }
 
 function randomPiece() {
-  const type = Math.floor(Math.random() * 7) + 1;
+  const type = Math.random() < BOMB_CHANCE ? BOMB : Math.floor(Math.random() * 7) + 1;
   const shape = PIECES[type].map(row => [...row]);
   return { type, shape, x: Math.floor(COLS / 2) - Math.floor(shape[0].length / 2), y: 0 };
 }
@@ -135,9 +142,28 @@ function softDrop() {
   }
 }
 
+function explode(cx, cy) {
+  let destroyed = 0;
+  for (let r = cy - 1; r <= cy + 1; r++) {
+    if (r < 0 || r >= ROWS) continue;
+    for (let c = cx - 1; c <= cx + 1; c++) {
+      if (c < 0 || c >= COLS || !board[r][c]) continue;
+      board[r][c] = 0;
+      destroyed++;
+    }
+  }
+  score += destroyed * BOMB_SCORE * level;
+  updateHUD();
+}
+
 function lockPiece() {
-  merge();
-  clearLines();
+  if (current.type === BOMB) {
+    // La bomba no se fija en el tablero: explota en su posición
+    explode(current.x, current.y);
+  } else {
+    merge();
+    clearLines();
+  }
   spawn();
 }
 
@@ -158,6 +184,7 @@ function updateHUD() {
 
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
+  if (colorIndex === BOMB) { drawBomb(context, x, y, size, alpha); return; }
   const color = COLORS[colorIndex];
   context.globalAlpha = alpha ?? 1;
   context.fillStyle = color;
@@ -165,6 +192,48 @@ function drawBlock(context, x, y, colorIndex, size, alpha) {
   // highlight
   context.fillStyle = 'rgba(255,255,255,0.12)';
   context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+  context.globalAlpha = 1;
+}
+
+function drawBomb(context, x, y, size, alpha) {
+  const cx = x * size + size / 2;
+  const cy = y * size + size / 2 + size * 0.06;
+  const radius = size * 0.32;
+  context.globalAlpha = alpha ?? 1;
+
+  // mecha
+  context.strokeStyle = '#a1887f';
+  context.lineWidth = size * 0.07;
+  context.beginPath();
+  context.moveTo(cx + radius * 0.6, cy - radius * 0.6);
+  context.lineTo(cx + radius * 1.0, cy - radius * 1.25);
+  context.stroke();
+
+  // chispa
+  context.fillStyle = '#ffb74d';
+  context.beginPath();
+  context.arc(cx + radius * 1.05, cy - radius * 1.35, size * 0.09, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = '#fff176';
+  context.beginPath();
+  context.arc(cx + radius * 1.05, cy - radius * 1.35, size * 0.045, 0, Math.PI * 2);
+  context.fill();
+
+  // cuerpo (contorno claro para que contraste también en el tema oscuro)
+  context.fillStyle = COLORS[BOMB];
+  context.strokeStyle = '#bdbdbd';
+  context.lineWidth = size * 0.05;
+  context.beginPath();
+  context.arc(cx, cy, radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+
+  // brillo
+  context.fillStyle = 'rgba(255,255,255,0.35)';
+  context.beginPath();
+  context.arc(cx - radius * 0.35, cy - radius * 0.35, radius * 0.22, 0, Math.PI * 2);
+  context.fill();
+
   context.globalAlpha = 1;
 }
 
@@ -211,11 +280,13 @@ function drawNext() {
   const NB = 30;
   nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
   const shape = next.shape;
-  const offX = Math.floor((4 - shape[0].length) / 2);
-  const offY = Math.floor((4 - shape.length) / 2);
+  // centrado exacto en píxeles (las piezas de ancho impar, como la bomba, quedaban desplazadas)
+  nextCtx.save();
+  nextCtx.translate((nextCanvas.width - shape[0].length * NB) / 2, (nextCanvas.height - shape.length * NB) / 2);
   for (let r = 0; r < shape.length; r++)
     for (let c = 0; c < shape[r].length; c++)
-      drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
+      drawBlock(nextCtx, c, r, shape[r][c], NB);
+  nextCtx.restore();
 }
 
 function endGame() {
