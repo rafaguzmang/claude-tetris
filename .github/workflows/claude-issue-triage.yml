@@ -45,7 +45,13 @@ jobs:
                `gh issue comment <número> --repo <repo> --edit-last --create-if-none --body "..."`
                para mantener un solo comentario de diagnóstico por issue.
 
-            Formato del comentario (en español, Markdown), empezando por `## 🔍 Diagnóstico automático (Claude)`:
+            El comentario debe estar escrito en Markdown que GitHub renderice correctamente (GitHub Flavored Markdown):
+            encabezados con `##`/`###`, listas con `-`, **negritas**, `código en línea` para archivos/funciones,
+            bloques de código con triple backtick e indicando el lenguaje (```js), y tablas GFM si ayudan.
+            No uses HTML innecesario ni sintaxis que GitHub no soporte. Asegúrate de que los saltos de línea
+            reales se conserven al pasar el cuerpo a `gh` (no escribas `\n` literales).
+
+            Formato del comentario (en español), empezando por `## 🔍 Diagnóstico automático (Claude)`:
             - **Resumen**: qué se reporta/pide, en 1-2 frases.
             - **Tipo y labels asignados**, con la justificación.
             - **Análisis**: causa probable o alcance, citando archivos/funciones concretas (`game.js:NN`).
